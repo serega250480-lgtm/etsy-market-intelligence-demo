@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etsy Market Intelligence · Portfolio Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1eb;color:#172c29;font:16px/1.5 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:32px 20px 50px}header,.box{border-radius:20px;padding:24px}header{background:#123b32;color:white;margin-bottom:20px;background-image:radial-gradient(ellipse at 92% 10%,#286b56,transparent 58%)}h1{font-size:clamp(34px,6vw,65px);line-height:1.04;margin:16px 0;letter-spacing:-.05em}h2{font-size:21px;margin:0 0 12px}p{margin:8px 0}.over{letter-spacing:.13em;font-weight:750;font-size:12px}.lead{max-width:640px;color:#dcf4e9}.grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}.box{background:#fff;border:1px solid #dedfd6}.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.tile{background:#eef5ef;border-radius:12px;padding:10px;overflow-wrap:anywhere}.tile strong{display:block;font-size:clamp(18px,3vw,26px)}label{display:block;margin:10px 0;font-weight:620}input[type=number]{display:block;width:100%;font:inherit;border:1px solid #aebfb7;border-radius:8px;padding:6px 9px;margin-top:3px}input[aria-invalid=true]{border:2px solid #9c2b21}button,.pick{background:#185644;color:white;border:1px solid #185644;border-radius:9px;padding:9px 12px;font:inherit;font-weight:660;cursor:pointer;margin:0}button.alt,.pick{background:white;color:#185644}button:disabled{opacity:.55;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.muted{color:#4b625b;font-size:14px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #e0e6df}td:not(:first-child),th:not(:first-child){text-align:right;white-space:nowrap}td.gain{color:#165943;font-weight:750}td.loss,.err{color:#9c2b21;font-weight:750}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:focus-visible{outline:3px solid #a74d17;outline-offset:3px}.pick:focus-within{outline:3px solid #a74d17;outline-offset:3px}.print-only{display:none}@media(max-width:740px){.grid{grid-template-columns:1fr}#costs{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.box,header{padding:18px}}@media print{body{background:white;color:#111}main{padding:0}header{background:none;color:#111;padding:0}.lead{color:#111}.grid{display:block}.controls,.actions,.no-print{display:none}.box{padding:0;border:none}.print-only{display:block}.scroll{overflow:visible}tr,.stat{break-inside:avoid}h1{font-size:36px}}
+</style>
+<main>
+<header><div class="over">PORTFOLIO DEMO · OFFLINE</div><h1>Etsy Market<br>Intelligence</h1><p class="lead">Порівняй товари за прибутком з одиниці. Зміни витрати й одразу побачиш, що залишиться після комісії.</p></header>
+<div class="grid">
+<aside class="box controls"><h2>1. Витрати на одиницю</h2><p class="muted">Усі суми в доларах США.</p><div id="costs">
+<label>Матеріали<input id="material" type="number" min="0" max="1000000" step=".01" value="8" required></label>
+<label>Робота<input id="labor" type="number" min="0" max="1000000" step=".01" value="3" required></label>
+<label>Пакування<input id="pack" type="number" min="0" max="1000000" step=".01" value="2" required></label>
+<label>Доставка<input id="ship" type="number" min="0" max="1000000" step=".01" value="4" required></label>
+</div><p class="muted">Спробуй змінити доставку з $4 на $8: дві чашки залишаться прибутковими.</p></aside>
+<section class="box"><h2>2. Рейтинг товарів</h2>
+<p id="source" class="muted"></p><div class="actions"><label class="pick">Імпортувати CSV<input id="file" class="sr" type="file" accept=".csv,text/csv"></label><button id="reset" class="alt">Скинути до прикладу</button></div>
+<p class="muted no-print">Колонки CSV: <code>title,price</code> (ціна в USD, крапка для дробів). До 500 товарів.</p>
+<p id="fileError" class="err" role="alert"></p><p id="costError" class="err" role="alert"></p>
+<div class="stat"><div class="tile">Витрати разом<strong id="total"></strong></div><div class="tile">Найбільший прибуток<strong id="best"></strong></div><div class="tile">Прибуткові<strong id="count"></strong></div></div>
+<p class="print-only" id="printCosts"></p>
+<div class="scroll"><table><thead><tr><th scope="col">Товар</th><th scope="col">Ціна</th><th scope="col">Прибуток</th><th scope="col">Маржа</th></tr></thead><tbody id="results"></tbody></table></div>
+<div class="actions"><button id="csv">Завантажити топ-10 CSV</button><button id="print" class="alt">Друк / PDF</button></div>
+<p class="muted">Демо-модель проєкту: ціна × 0,935 − $0,20 − витрати. Податки, обробка платежів і реклама не враховані. Це не калькулятор актуальних тарифів Etsy.</p>
+<p class="muted no-print">Автономне демо: файл обробляється тільки у твоєму браузері. Немає підключення до Etsy, бази даних чи AI.</p>
+</section>
+</div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const defs=[8,3,2,4], inputs=['material','labor','pack','ship'].map($);
+const demo=[['Alpine Lines',29],['Bavarian Ornament',24],['Emerald Pattern',19]];
+let items=demo, mode='', ranked=[], ticket=0;
+const usd=new Intl.NumberFormat('uk',{style:'currency',currency:'USD'});
+const pct=new Intl.NumberFormat('uk',{maximumFractionDigits:2,minimumFractionDigits:2});
+const round=x=>Number(x.toFixed(2));
+function rank(source,cost){
+  return source.map(([title,price])=>{const net=price*.935-.2-cost;return {title,price,profit:round(net),margin:round(net/price*100)}}).sort((a,b)=>b.profit-a.profit);
+}
+function display(){
+  const costs=inputs.map(i=>{const valid=i.validity.valid; i.setAttribute('aria-invalid',String(!valid));return valid?i.valueAsNumber:NaN;});
+  const valid=costs.every(Number.isFinite);
+  const total=costs.reduce((x,y)=>x+y,0);
+  ranked=valid?rank(items,total):[];
+  $('source').textContent=(mode?'Локальний CSV':'Вигадані товари · керамічні чашки')+' · '+items.length;
+  $('costError').textContent=valid?'':'Вкажи невід’ємні витрати з точністю до двох знаків.';
+  $('total').textContent=valid?usd.format(total):'—';
+  $('best').textContent=ranked.length?usd.format(ranked[0].profit):'—';
+  $('count').textContent=valid?ranked.filter(x=>x.profit>0).length+' / '+items.length:'—';
+  $('printCosts').textContent=valid?['Матеріали','Робота','Пакування','Доставка'].map((s,i)=>s+': '+usd.format(costs[i])).join(' · '):'';
+  $('results').replaceChildren(...ranked.slice(0,10).map((x,i)=>{
+    const row=document.createElement('tr');
+    [i+1+'. '+x.title,usd.format(x.price),usd.format(x.profit),pct.format(x.margin)+' %'].forEach((value,j)=>{
+      const cell=document.createElement('td');cell.textContent=value;if(j===2)cell.className=x.profit<0?'loss':'gain';row.append(cell);
+    });return row;
+  }));
+  $('csv').disabled=$('print').disabled=!ranked.length;
+}
+function parse(raw){
+  const text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  let rows=[], row=[], value='', state=0;
+  const cell=()=>{row.push(value.trim());value='';state=0;};
+  const flush=()=>{cell();if(row.some(Boolean))rows.push(row);row=[];};
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(state===1){if(c==='"'){if(text[i+1]==='"'){value+='"';i++;}else state=2;}else value+=c;}
+    else if(c===',')cell();
+    else if(c==='\n')flush();
+    else if(c==='"'&&!value&&state===0)state=1;
+    else if(state===0&&c!=='"')value+=c;
+    else if(state===2&&c===' ')continue;
+    else throw Error('Перевір лапки у CSV.');
+  }
+  if(state===1)throw Error('У CSV є незакриті лапки.');
+  flush();
+  const header=(rows.shift()||[]).map(x=>x.toLowerCase());
+  const a=header.indexOf('title'), b=header.indexOf('price');
+  if(a<0||b<0)throw Error('Потрібні колонки title і price.');
+  if(rows.length===0||rows.length>500)throw Error('CSV має містити від 1 до 500 товарів.');
+  return rows.map((r,i)=>{
+    const title=r[a], p=r[b]||'', price=Number(p);
+    if(!title||title.length>120||!/^\d+(\.\d{1,2})?$/.test(p)||!(price>0&&price<=1000000))
+      throw Error('Товар №'+(i+1)+': перевір назву (до 120 символів) і ціну в USD.');
+    return [title,price];
+  });
+}
+function exportCsv(rows){
+  const quote=s=>'"'+s.replace(/"/g,'""')+'"';
+  const shield=s=>/^[\s\uFEFF]*[=+@-]/u.test(s)?"'"+s:s;
+  return '\uFEFFtitle,price_usd,estimated_profit_usd,margin_percent\r\n'+rows.slice(0,10).map(x=>[quote(shield(x.title)),x.price.toFixed(2),x.profit.toFixed(2),x.margin.toFixed(2)].join(',')).join('\r\n')+'\r\n';
+}
+inputs.forEach(i=>i.addEventListener('input',display));
+$('reset').addEventListener('click',()=>{ticket++;items=demo;mode='';inputs.forEach((v,i)=>{v.value=defs[i]});$('fileError').textContent='';$('file').value='';display();});
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;const id=++ticket;
+  try{if(f.size>1000000)throw Error('Файл має бути до 1 МБ.');
+    const data=parse(await f.text());if(id!==ticket)return;
+    items=data;mode='local';$('fileError').textContent='';display();
+  }catch(err){if(id===ticket)$('fileError').textContent=err.message+' Попередні дані не змінено.';}
+  finally{if(id===ticket)e.target.value='';}
+});
+$('csv').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([exportCsv(ranked)],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='emi-top10-demo.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+});
+$('print').addEventListener('click',()=>window.print());
+display();
+</script></html>
